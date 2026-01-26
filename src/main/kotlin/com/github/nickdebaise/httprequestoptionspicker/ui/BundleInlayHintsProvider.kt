@@ -261,7 +261,8 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                                 val dialog = BundleEditorDialog(
                                     project,
                                     existingBundle = null,
-                                    prefilledVariables = request.variables
+                                    prefilledVariables = request.variables,
+                                    httpFile = file.virtualFile
                                 )
                                 if (dialog.showAndGet()) {
                                     val newBundle = dialog.getBundle()
@@ -356,7 +357,8 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             ApplicationManager.getApplication().invokeLater {
                 val dialog = BundleEditorDialog(
                     project,
-                    existingBundle = bundle
+                    existingBundle = bundle,
+                    httpFile = file.virtualFile
                 )
                 if (dialog.showAndGet()) {
                     val updatedBundle = dialog.getBundle()

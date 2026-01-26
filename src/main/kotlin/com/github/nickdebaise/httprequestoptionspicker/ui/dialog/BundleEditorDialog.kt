@@ -9,6 +9,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.ui.components.JBScrollPane
 import com.intellij.ui.dsl.builder.*
 import com.intellij.ui.table.JBTable
@@ -25,7 +26,8 @@ import javax.swing.event.DocumentListener
 class BundleEditorDialog(
     private val project: Project,
     private val existingBundle: ParameterBundle? = null,
-    private val prefilledVariables: Set<String> = emptySet()
+    private val prefilledVariables: Set<String> = emptySet(),
+    private val httpFile: VirtualFile? = null
 ) : DialogWrapper(project) {
 
     private val environmentService = project.service<EnvironmentService>()
@@ -66,7 +68,7 @@ class BundleEditorDialog(
                 label(HttpBundleMessages.message("bundle.editor.environment.label"))
                     .widthGroup("labels")
 
-                val environments = environmentService.getAvailableEnvironments()
+                val environments = environmentService.getAvailableEnvironments(httpFile)
                 val selectedIndex = if (existingBundle != null) {
                     environments.indexOf(existingBundle.environment).coerceAtLeast(0)
                 } else {
