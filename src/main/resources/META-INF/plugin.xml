@@ -1,15 +1,49 @@
 <!-- Plugin Configuration File. Read more: https://plugins.jetbrains.com/docs/intellij/plugin-configuration-file.html -->
 <idea-plugin>
     <id>com.github.nickdebaise.httprequestoptionspicker</id>
-    <name>http-request-options-picker</name>
+    <name>HTTP Request Parameter Bundle Manager</name>
     <vendor>nickdebaise</vendor>
 
     <depends>com.intellij.modules.platform</depends>
+    <depends>com.jetbrains.restClient</depends>
 
-    <resource-bundle>messages.MyBundle</resource-bundle>
+    <resource-bundle>messages.HttpBundleMessages</resource-bundle>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow factoryClass="com.github.nickdebaise.httprequestoptionspicker.toolWindow.MyToolWindowFactory" id="MyToolWindow"/>
-        <postStartupActivity implementation="com.github.nickdebaise.httprequestoptionspicker.startup.MyProjectActivity" />
+        <codeInsight.inlayProvider
+            language="HTTP Request"
+            implementationClass="com.github.nickdebaise.httprequestoptionspicker.ui.BundleInlayHintsProvider"/>
+
+        <httpClient.requestExecutionSupport
+            order="first"
+            implementation="com.github.nickdebaise.httprequestoptionspicker.integration.BundleRequestExecutionSupport"/>
+
+        <postStartupActivity implementation="com.github.nickdebaise.httprequestoptionspicker.integration.HttpClientExecutionSupportOverrideActivity"/>
+
+        <projectService serviceImplementation="com.github.nickdebaise.httprequestoptionspicker.storage.BundleStorageManager"/>
+        <projectService serviceImplementation="com.github.nickdebaise.httprequestoptionspicker.service.VariableDetectionService"/>
+        <projectService serviceImplementation="com.github.nickdebaise.httprequestoptionspicker.service.BundleValidationService"/>
+        <projectService serviceImplementation="com.github.nickdebaise.httprequestoptionspicker.service.EnvironmentService"/>
+        <projectService serviceImplementation="com.github.nickdebaise.httprequestoptionspicker.integration.BundleStateManager"/>
+
+        <notificationGroup id="HTTP Bundle Manager" displayType="BALLOON"/>
     </extensions>
+
+    <projectListeners>
+        <listener
+            class="com.github.nickdebaise.httprequestoptionspicker.listeners.FileChangeListener"
+            topic="com.intellij.openapi.vfs.newvfs.BulkFileListener"/>
+        <listener
+            class="com.github.nickdebaise.httprequestoptionspicker.listeners.EditorOpenListener"
+            topic="com.intellij.openapi.fileEditor.FileEditorManagerListener"/>
+    </projectListeners>
+
+    <actions>
+        <action id="HttpBundle.CreateBundle"
+                class="com.github.nickdebaise.httprequestoptionspicker.ui.actions.CreateBundleAction"
+                text="Create HTTP Parameter Bundle"
+                description="Create a new parameter bundle for HTTP requests">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+        </action>
+    </actions>
 </idea-plugin>

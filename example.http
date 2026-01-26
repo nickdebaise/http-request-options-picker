@@ -1,0 +1,76 @@
+### Example HTTP Requests with Parameter Bundle Variables
+### This file demonstrates the <<VAR>> syntax for parameter bundles
+
+### Get user by ID
+GET https://{{server}}/api/users/<<USER_ID>>
+Accept: application/json
+
+###
+
+### Get project details
+GET https://{{server}}/api/projects/<<PROJECT_ID>>
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### Create a new task in project
+POST https://{{server}}/api/projects/<<PROJECT_ID>>/tasks
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "title": "Example Task",
+  "description": "This task was created for testing",
+  "assignee": "<<USER_ID>>",
+  "priority": "high"
+}
+
+###
+
+### Update user profile
+PUT https://{{server}}/api/users/<<USER_ID>>
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "name": "Updated Name",
+  "email": "user@example.com"
+}
+
+###
+
+### Delete a specific policy
+DELETE https://{{server}}/api/policies/<<POLICY_ID>>
+Authorization: Bearer {{token}}
+
+###
+
+### Complex nested variables
+GET https://{{server}}/api/organizations/<<ORG_ID>>/teams/<<TEAM_ID>>/members/<<USER_ID>>
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+### Instructions:
+### 1. Right-click in this editor and select "Create HTTP Parameter Bundle"
+### 2. Select an environment (e.g., "dev" or "prod")
+### 3. Give your bundle a name (e.g., "Test User 1")
+### 4. The parameter table will be pre-filled with detected variables:
+###    - USER_ID
+###    - PROJECT_ID
+###    - POLICY_ID
+###    - ORG_ID
+###    - TEAM_ID
+### 5. Fill in the values for each variable
+### 6. Click OK to save
+### 7. The bundle will be saved to .http-params.json in your project root
+### 8. Inlay hints will appear above each request showing your bundle
+### 9. Commit .http-params.json to Git to share with your team!
+
+###
+
+### Note:
+### - {{server}} and {{token}} are standard HTTP Client variables (from http-client.env.json)
+### - <<USER_ID>> and other <<>> variables are managed by this plugin

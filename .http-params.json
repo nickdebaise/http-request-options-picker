@@ -1,0 +1,20 @@
+{
+  "bundles": [
+    {
+      "environment": "dev",
+      "name": "T1",
+      "description": "A test case",
+      "params": {
+        "PROJECT_ID": "1"
+      }
+    },
+    {
+      "environment": "dev",
+      "name": "T2",
+      "description": "T2",
+      "params": {
+        "ID": "1"
+      }
+    }
+  ]
+}
