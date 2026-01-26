@@ -125,6 +125,7 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                     file,
                     request,
                     selectedBundle,
+                    allBundles,
                     compatibleBundles,
                     stateManager
                 )
@@ -151,6 +152,7 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             file: PsiFile,
             request: HttpRequestUtil.HttpRequest,
             selectedBundle: ParameterBundle?,
+            allBundles: List<ParameterBundle>,
             compatibleBundles: List<ParameterBundle>,
             stateManager: BundleStateManager
         ): InlayPresentation {
@@ -162,20 +164,50 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                 val moreIndicator = if (selectedBundle.params.size > 2) "..." else ""
 
                 val text = factory.smallText("📦 ${selectedBundle.environment} / ${selectedBundle.name} | $paramPreview$moreIndicator  ")
-                val button = factory.smallText("[Change]")
+                val editButton = factory.smallText("[Edit]")
+                val changeButton = factory.smallText("[Change]")
+                val spacer = factory.smallText(" ")
 
-                val clickableButton = factory.onClick(button, MouseButton.Left) { event, _ ->
-                    showBundleSelectionPopup(project, editor, file, request, compatibleBundles, stateManager)
+                val clickableEditButton = factory.onClick(editButton, MouseButton.Left) { _, _ ->
+                    openBundleEditor(
+                        project,
+                        editor,
+                        file,
+                        request,
+                        selectedBundle,
+                        stateManager,
+                        updateSelection = true
+                    )
                 }
 
-                SequencePresentation(listOf(text, clickableButton))
+                val clickableChangeButton = factory.onClick(changeButton, MouseButton.Left) { _, _ ->
+                    showBundleSelectionPopup(
+                        project,
+                        editor,
+                        file,
+                        request,
+                        allBundles,
+                        compatibleBundles,
+                        stateManager
+                    )
+                }
+
+                SequencePresentation(listOf(text, clickableEditButton, spacer, clickableChangeButton))
             } else {
                 // Show warning with "Select Bundle" button
                 val text = factory.smallText("⚠ Variables: ${request.variables.joinToString(", ")}  ")
                 val button = factory.smallText("[Select Bundle]")
 
                 val clickableButton = factory.onClick(button, MouseButton.Left) { event, _ ->
-                    showBundleSelectionPopup(project, editor, file, request, compatibleBundles, stateManager)
+                    showBundleSelectionPopup(
+                        project,
+                        editor,
+                        file,
+                        request,
+                        allBundles,
+                        compatibleBundles,
+                        stateManager
+                    )
                 }
 
                 SequencePresentation(listOf(text, clickableButton))
@@ -187,11 +219,15 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             editor: Editor,
             file: PsiFile,
             request: HttpRequestUtil.HttpRequest,
+            allBundles: List<ParameterBundle>,
             compatibleBundles: List<ParameterBundle>,
             stateManager: BundleStateManager
         ) {
             val options = mutableListOf<String>()
             options.add("➕ Create New Bundle...")
+            if (allBundles.isNotEmpty()) {
+                options.add("✏️ Edit Existing Bundle...")
+            }
 
             if (compatibleBundles.isNotEmpty()) {
                 options.add("---") // Separator
@@ -227,6 +263,8 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                                     refreshInlays(project, editor)
                                 }
                             }
+                        } else if (selectedValue == "✏️ Edit Existing Bundle...") {
+                            showBundleEditPopup(project, editor, file, request, allBundles, stateManager)
                         } else if (selectedValue != "---") {
                             // Select existing bundle
                             val selectedBundle = compatibleBundles.find { bundle ->
@@ -253,6 +291,74 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             )
 
             popup.showInBestPositionFor(editor)
+        }
+
+        private fun showBundleEditPopup(
+            project: Project,
+            editor: Editor,
+            file: PsiFile,
+            request: HttpRequestUtil.HttpRequest,
+            allBundles: List<ParameterBundle>,
+            stateManager: BundleStateManager
+        ) {
+            if (allBundles.isEmpty()) {
+                return
+            }
+
+            val popup = JBPopupFactory.getInstance().createListPopup(
+                object : BaseListPopupStep<ParameterBundle>("Edit Parameter Bundle", allBundles) {
+                    override fun getTextFor(value: ParameterBundle): String {
+                        return "${value.environment} / ${value.name}"
+                    }
+
+                    override fun onChosen(selectedValue: ParameterBundle, finalChoice: Boolean): PopupStep<*>? {
+                        openBundleEditor(
+                            project,
+                            editor,
+                            file,
+                            request,
+                            selectedValue,
+                            stateManager,
+                            updateSelection = false
+                        )
+                        return FINAL_CHOICE
+                    }
+                }
+            )
+
+            popup.showInBestPositionFor(editor)
+        }
+
+        private fun openBundleEditor(
+            project: Project,
+            editor: Editor,
+            file: PsiFile,
+            request: HttpRequestUtil.HttpRequest,
+            bundle: ParameterBundle,
+            stateManager: BundleStateManager,
+            updateSelection: Boolean
+        ) {
+            ApplicationManager.getApplication().invokeLater {
+                val dialog = BundleEditorDialog(
+                    project,
+                    existingBundle = bundle
+                )
+                if (dialog.showAndGet()) {
+                    val updatedBundle = dialog.getBundle()
+                    project.service<BundleStorageManager>()
+                        .updateBundle(bundle.getId(), updatedBundle)
+
+                    if (updateSelection) {
+                        stateManager.setSelectedBundle(
+                            file.virtualFile.path,
+                            request.lineNumber,
+                            updatedBundle.getId()
+                        )
+                    }
+
+                    refreshInlays(project, editor)
+                }
+            }
         }
 
         private fun refreshInlays(project: Project, editor: Editor) {

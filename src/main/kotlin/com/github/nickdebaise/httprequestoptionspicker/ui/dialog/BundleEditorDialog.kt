@@ -14,7 +14,10 @@ import com.intellij.ui.dsl.builder.*
 import com.intellij.ui.table.JBTable
 import java.awt.Dimension
 import javax.swing.JComponent
+import javax.swing.JComboBox
 import javax.swing.JTextField
+import javax.swing.event.DocumentEvent
+import javax.swing.event.DocumentListener
 
 /**
  * Dialog for creating and editing parameter bundles
@@ -29,6 +32,7 @@ class BundleEditorDialog(
     private val storageManager = project.service<BundleStorageManager>()
 
     private var selectedEnvironment: String = ""
+    private lateinit var environmentCombo: JComboBox<String>
     private lateinit var nameField: JTextField
     private lateinit var descriptionField: JTextField
     private val tableModel = ParameterTableModel()
@@ -52,6 +56,8 @@ class BundleEditorDialog(
         }
 
         init()
+        installValidationListeners()
+        validateAndUpdate()
     }
 
     override fun createCenterPanel(): JComponent {
@@ -75,6 +81,7 @@ class BundleEditorDialog(
                     .enabled(existingBundle == null) // Don't allow changing environment when editing
                     .focused()
                     .applyToComponent {
+                        environmentCombo = this
                         if (selectedEnvironment.isEmpty() && environments.isNotEmpty()) {
                             selectedEnvironment = environments[selectedIndex]
                         }
@@ -86,10 +93,6 @@ class BundleEditorDialog(
                     .widthGroup("labels")
 
                 textField()
-                    .bindText(
-                        getter = { existingBundle?.name ?: "" },
-                        setter = { }
-                    )
                     .columns(30)
                     .applyToComponent {
                         nameField = this
@@ -103,10 +106,6 @@ class BundleEditorDialog(
                     .widthGroup("labels")
 
                 textField()
-                    .bindText(
-                        getter = { existingBundle?.description ?: "" },
-                        setter = { }
-                    )
                     .columns(30)
                     .applyToComponent {
                         descriptionField = this
@@ -145,6 +144,25 @@ class BundleEditorDialog(
         table.setShowGrid(true)
         table.setPreferredScrollableViewportSize(Dimension(500, 200))
         return JBScrollPane(table)
+    }
+
+    private fun installValidationListeners() {
+        val documentListener = object : DocumentListener {
+            override fun insertUpdate(e: DocumentEvent) = validateAndUpdate()
+            override fun removeUpdate(e: DocumentEvent) = validateAndUpdate()
+            override fun changedUpdate(e: DocumentEvent) = validateAndUpdate()
+        }
+
+        nameField.document.addDocumentListener(documentListener)
+        descriptionField.document.addDocumentListener(documentListener)
+        environmentCombo.addActionListener { validateAndUpdate() }
+        tableModel.addTableModelListener { validateAndUpdate() }
+    }
+
+    private fun validateAndUpdate() {
+        val errors = performValidateAll()
+        setErrorInfoAll(errors)
+        setOKActionEnabled(errors.isEmpty())
     }
 
     override fun doValidate(): ValidationInfo? {

@@ -3,9 +3,9 @@
     {
       "environment": "dev",
       "name": "T1",
-      "description": "A test case",
+      "description": "A test case2",
       "params": {
-        "PROJECT_ID": "1"
+        "PROJECT_ID": "12"
       }
     },
     {
