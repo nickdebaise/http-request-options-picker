@@ -1,6 +1,7 @@
 package com.github.nickdebaise.httprequestoptionspicker.ui
 
 import com.github.nickdebaise.httprequestoptionspicker.integration.BundleStateManager
+import com.github.nickdebaise.httprequestoptionspicker.integration.BundleVariableResolver
 import com.github.nickdebaise.httprequestoptionspicker.model.ParameterBundle
 import com.github.nickdebaise.httprequestoptionspicker.storage.BundleStorageManager
 import com.github.nickdebaise.httprequestoptionspicker.ui.dialog.BundleEditorDialog
@@ -51,7 +52,6 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
 
     override fun isLanguageSupported(language: Language): Boolean {
         // Support any language for now - we'll filter by file extension in getCollectorFor
-        log.info("isLanguageSupported called for language: ${language.id}")
         return true
     }
 
@@ -61,14 +61,11 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
         settings: NoSettings,
         sink: InlayHintsSink
     ): InlayHintsCollector? {
-        log.info("getCollectorFor called for file: ${file.name}, fileType: ${file.fileType}, language: ${file.language}")
         // Only provide hints for .http files
         if (!HttpRequestUtil.isHttpRequestFile(file)) {
-            log.info("File ${file.name} is not an HTTP request file, skipping")
             return null
         }
 
-        log.info("Creating BundleInlayCollector for ${file.name}")
         return BundleInlayCollector(editor)
     }
 
@@ -81,8 +78,6 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             if (element !is PsiFile) return true
 
             val file = element
-            log.info("BundleInlayCollector processing file: ${file.name}, virtualFile: ${file.virtualFile}")
-
             val project = file.project
 
             val storageManager = project.service<BundleStorageManager>()
@@ -90,24 +85,19 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
 
             // Find all HTTP requests with variables
             val requests = HttpRequestUtil.findHttpRequests(file)
-            log.info("Found ${requests.size} HTTP requests in ${file.name}")
 
             for (request in requests) {
-                log.info("Processing request at line ${request.lineNumber}, variables: ${request.variables}")
                 if (request.variables.isEmpty()) {
-                    log.info("Skipping request with no variables")
                     continue
                 }
 
                 // Get all available bundles
                 val allBundles = storageManager.loadBundles()
-                log.info("Loaded ${allBundles.size} bundles from storage")
 
                 // Filter to compatible bundles
                 val compatibleBundles = allBundles.filter { bundle ->
                     request.variables.all { variable -> bundle.params.containsKey(variable) }
                 }
-                log.info("Found ${compatibleBundles.size} compatible bundles for request variables: ${request.variables}")
 
                 // Get currently selected bundle
                 val selectedBundleId = stateManager.getSelectedBundle(
@@ -116,7 +106,9 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                 )
 
                 val selectedBundle = allBundles.find { it.getId() == selectedBundleId }
-                log.info("Selected bundle: ${selectedBundle?.name ?: "none"}")
+
+                // Get the request text for resolving
+                val requestText = file.text.substring(request.startOffset, request.endOffset)
 
                 // Create the inlay presentation
                 val presentation = createBundlePresentation(
@@ -124,6 +116,7 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                     editor,
                     file,
                     request,
+                    requestText,
                     selectedBundle,
                     allBundles,
                     compatibleBundles,
@@ -139,7 +132,6 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                 val lineEndOffset = document.getLineEndOffset(lineIndex)
 
                 // Add the inlay hint at the end of the request line
-                log.info("Adding inlay hint at end of line ${lineIndex + 1}, offset $lineEndOffset")
                 sink.addInlineElement(lineEndOffset, relatesToPrecedingText = true, presentation, false)
             }
 
@@ -151,6 +143,7 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             editor: Editor,
             file: PsiFile,
             request: HttpRequestUtil.HttpRequest,
+            requestText: String,
             selectedBundle: ParameterBundle?,
             allBundles: List<ParameterBundle>,
             compatibleBundles: List<ParameterBundle>,
@@ -159,14 +152,24 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
             val factory = factory
 
             return if (selectedBundle != null) {
-                // Show selected bundle with "Change" button
+                // Resolve the request text to show the actual URL that will be sent
+                val resolvedResult = BundleVariableResolver.resolveVariables(requestText, selectedBundle)
+                val requestLine = resolvedResult.resolvedText.lines().firstOrNull() ?: ""
+
+                // Extract just the URL part (after the HTTP method)
+                val urlPart = requestLine.substringAfter(" ").trim()
+
+                // Show selected bundle with resolved URL
                 val paramPreview = selectedBundle.params.entries.take(2).joinToString(", ") { (k, v) -> "$k: $v" }
                 val moreIndicator = if (selectedBundle.params.size > 2) "..." else ""
 
-                val text = factory.smallText("📦 ${selectedBundle.environment} / ${selectedBundle.name} | $paramPreview$moreIndicator  ")
+                val bundleText = factory.smallText("📦 ${selectedBundle.environment} / ${selectedBundle.name} | $paramPreview$moreIndicator  ")
                 val editButton = factory.smallText("[Edit]")
                 val changeButton = factory.smallText("[Change]")
                 val spacer = factory.smallText(" ")
+
+                // Add resolved URL display with arrow indicator
+                val resolvedUrlText = factory.smallText("  → $urlPart")
 
                 val clickableEditButton = factory.onClick(editButton, MouseButton.Left) { _, _ ->
                     openBundleEditor(
@@ -192,7 +195,7 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                     )
                 }
 
-                SequencePresentation(listOf(text, clickableEditButton, spacer, clickableChangeButton))
+                SequencePresentation(listOf(bundleText, clickableEditButton, spacer, clickableChangeButton, resolvedUrlText))
             } else {
                 // Show warning with "Select Bundle" button
                 val text = factory.smallText("⚠ Variables: ${request.variables.joinToString(", ")}  ")
