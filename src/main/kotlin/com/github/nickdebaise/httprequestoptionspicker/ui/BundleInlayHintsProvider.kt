@@ -129,10 +129,16 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
                 } else {
                     0
                 }
-                val lineEndOffset = document.getLineEndOffset(lineIndex)
+                val lineStartOffset = document.getLineStartOffset(lineIndex)
 
-                // Add the inlay hint at the end of the request line
-                sink.addInlineElement(lineEndOffset, relatesToPrecedingText = true, presentation, false)
+                // Add the inlay hint as a block element above the request line
+                sink.addBlockElement(
+                    offset = lineStartOffset,
+                    relatesToPrecedingText = false,
+                    showAbove = true,
+                    priority = 0,
+                    presentation = presentation
+                )
             }
 
             return true
@@ -151,7 +157,7 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
         ): InlayPresentation {
             val factory = factory
 
-            return if (selectedBundle != null) {
+            val basePresentation = if (selectedBundle != null) {
                 // Resolve the request text to show the actual URL that will be sent
                 val resolvedResult = BundleVariableResolver.resolveVariables(requestText, selectedBundle)
                 val requestLine = resolvedResult.resolvedText.lines().firstOrNull() ?: ""
@@ -215,6 +221,12 @@ class BundleInlayHintsProvider : InlayHintsProvider<NoSettings> {
 
                 SequencePresentation(listOf(text, clickableButton))
             }
+
+            // Add vertical padding (space above and below)
+            return factory.container(
+                basePresentation,
+                padding = InlayPresentationFactory.Padding(top = 3, bottom = 3, left = 0, right = 0)
+            )
         }
 
         private fun showBundleSelectionPopup(

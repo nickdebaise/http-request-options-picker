@@ -8,7 +8,7 @@ Accept: application/json
 ###
 
 ### Get project details
-GET https://{{server}}/api/projects/<<PROJECT_ID>>
+GET https://{{server}}/api/projects/<<ID>>/<<PROJECT_ID>>
 Authorization: Bearer {{token}}
 Accept: application/json
 
