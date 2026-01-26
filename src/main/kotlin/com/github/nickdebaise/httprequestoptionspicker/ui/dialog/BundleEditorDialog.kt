@@ -80,7 +80,6 @@ class BundleEditorDialog(
                         { selectedEnvironment.ifEmpty { environments.getOrNull(selectedIndex) } },
                         { selectedEnvironment = it ?: "" }
                     )
-                    .enabled(existingBundle == null) // Don't allow changing environment when editing
                     .focused()
                     .applyToComponent {
                         environmentCombo = this
@@ -100,7 +99,6 @@ class BundleEditorDialog(
                         nameField = this
                         text = existingBundle?.name ?: ""
                     }
-                    .enabled(existingBundle == null) // Don't allow changing name when editing
             }
 
             row {
@@ -184,8 +182,11 @@ class BundleEditorDialog(
             )
         }
 
-        // Check for duplicate name (only when creating new bundle)
-        if (existingBundle == null && storageManager.bundleExists(selectedEnvironment, name)) {
+        // Check for duplicate name
+        val newBundleId = "$selectedEnvironment:$name"
+        val isChangingIdentity = existingBundle?.let { it.getId() != newBundleId } ?: true
+
+        if (isChangingIdentity && storageManager.bundleExists(selectedEnvironment, name)) {
             return ValidationInfo(
                 HttpBundleMessages.message("bundle.editor.validation.name.duplicate"),
                 nameField
